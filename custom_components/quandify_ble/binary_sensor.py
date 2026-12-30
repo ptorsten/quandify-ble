@@ -1,0 +1,43 @@
+"""Connection status for the Quandify Water Grip Bluetooth integration."""
+
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+    BinarySensorEntityDescription,
+)
+from homeassistant.const import EntityCategory
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from .coordinator import WaterGripConfigEntry
+from .entity import WaterGripEntity
+
+CONNECTION = BinarySensorEntityDescription(
+    key="connection",
+    translation_key="connection",
+    device_class=BinarySensorDeviceClass.CONNECTIVITY,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: WaterGripConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Set up the connection sensor."""
+    async_add_entities([WaterGripConnection(entry.runtime_data, CONNECTION)])
+
+
+class WaterGripConnection(WaterGripEntity, BinarySensorEntity):
+    """Shows whether the Water Grip is connected."""
+
+    @property
+    def available(self) -> bool:
+        """Stay available, since being disconnected is what this reports."""
+        return True
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether readings are arriving."""
+        return self.coordinator.connected

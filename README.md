@@ -1,0 +1,92 @@
+# quandify-ble
+
+Live flow, water temperature and total volume from a
+[Quandify Water Grip](https://quandify.com/products/watergrip) over Bluetooth, without the cloud.
+
+This repository holds a Home Assistant integration and the Python library behind it. Both are
+unofficial, and based on one device (model `QWG1W`, firmware `1.34.0`).
+
+## Home Assistant
+
+Needs Home Assistant 2026.12 or later, and a Bluetooth adapter or proxy near the Water Grip that
+supports active connections.
+
+1. In the Marketplace, add `https://github.com/ptorsten/quandify-ble` as a custom repository of
+   type Integration, then download it and restart Home Assistant.
+2. Close the Quandify app and press the button on the Water Grip.
+3. Add the discovered Water Grip under **Settings > Devices & services**.
+
+| Entity | Notes |
+|---|---|
+| Flow | L/min by default. Can be slightly above or below zero when no water is running. |
+| Water temperature | |
+| Total volume | Can be used as a water source in the Energy dashboard. |
+| Connection | Whether readings are arriving. |
+
+The integration keeps one connection open and reads it every 5 seconds. You can change that to
+between 1 and 30 seconds in its options, without reconnecting.
+
+### Good to know
+
+- **The Water Grip sleeps when it is not connected.** If the connection is lost for long enough, it
+  stays unavailable until someone presses the button. The integration then reconnects by itself.
+- **Power it over USB-C.** A permanent connection has not been tested on batteries and is likely to
+  drain them quickly.
+- **Live data in the Quandify app will not work while Home Assistant is connected.** Disable the
+  integration to use the app.
+
+## Library
+
+### Command line
+
+Close the Quandify app, press the button on the Water Grip, then run:
+
+```sh
+uv run quandify-ble            # one line per second
+uv run quandify-ble --json     # one JSON object per line
+```
+
+### Python
+
+```python
+import asyncio
+from quandify_ble import WaterGrip, find
+
+
+async def main():
+    device = await find(timeout=60)
+    if device is None:
+        raise SystemExit("No Water Grip found")
+    async with WaterGrip(device) as grip:
+        async for reading in grip.stream(interval=1):
+            print(reading.flow, reading.water_temperature, reading.total_volume)
+
+
+asyncio.run(main())
+```
+
+| Value | Unit | Notes |
+|---|---|---|
+| `reading.flow` | L/h | Signed and unfiltered. Idle noise reached ±40 L/h in the capture. |
+| `reading.flow_lpm` | L/min | The same value divided by 60. |
+| `reading.water_temperature` | °C | |
+| `reading.total_volume` | L | Cumulative counter. Subtract the first reading to get a session volume. |
+| `reading.live.unknown_3` to `unknown_6` | ? | Not identified yet. See [docs/protocol.md](docs/protocol.md). |
+
+A dropped connection raises `ConnectionError`. If the device stops answering, `TimeoutError` is
+raised and the connection stays open. The library does not reconnect by itself.
+
+It only sends the two read requests that the official app uses for live data. It cannot change settings.
+
+## Development
+
+```sh
+uv run pytest
+uv run ruff check .
+# The integration, inside Home Assistant:
+uv run --isolated --python 3.14 --group ha pytest -c tests_ha/pytest.ini --rootdir . tests_ha
+```
+
+## License
+
+MIT. Not affiliated with Quandify AB.

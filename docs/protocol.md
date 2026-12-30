@@ -1,0 +1,81 @@
+# Quandify Water Grip BLE protocol
+
+Observed on model `QWG1W`, hardware `5`, firmware `1.34.0`, on 2026-12-30. Sources: a GATT dump from
+macOS and a sniffer capture of the iOS app's live view while a pump started.
+
+## Advertising
+
+- Local name `QWG1W_<serial>`, public address, Espressif OUI. Match on the name prefix.
+- No service UUIDs, manufacturer data or service data, so there are no readings without connecting.
+- It advertises after a button press, about every 60 ms, for at least 45 seconds.
+- It does not advertise otherwise: nothing was seen in 7 minutes of scanning before a press, or
+  3.5 minutes after a disconnect.
+
+## GATT table
+
+| Service | Characteristic | Properties | Idle value |
+|---|---|---|---|
+| `180a` Device Information | `2a29`, `2a24`, `2a25`, `2a27`, `2a26` | read | manufacturer, model, serial, hardware, firmware |
+| `d1d8a914-8089-4bb1-a638-fbae157c4218` | `0221fb26-a322-4efb-bf6c-cc13f68d9525` | read, write | `61` |
+| `447c2d6c-6b5d-429d-8139-d21c8288571b` | **`f7b4a8c2-3d6e-4f19-9c42-87e32a5c1d11`** | write, notify | live data |
+| `180f` Battery | `2a19`, `2bed` | read | `04`, `06 e1 08 04 04` |
+| `c641008c-9200-48b6-b896-9f54fbcc2463` | `24b00e11-91d4-4dbb-99e1-caab1ebd8908` | read, notify | `00` |
+| | `b8646548-6ba3-4d25-b94f-d6768d9cb70f` | read, notify | `00` |
+
+The link is not encrypted, and no pairing is needed.
+
+## Framing
+
+Everything goes through `f7b4a8c2`: write requests one way, notifications the other. Each frame is:
+
+| Byte | Meaning |
+|---|---|
+| 0 | Message sequence number. Each side has its own counter, wrapping from 255 to 0. |
+| 1 | Frame index, from 0 |
+| 2 | Number of frames in the message |
+| 3... | Part of a Protocol Buffers message |
+
+Replies do not repeat the request's sequence number. Match them by their payload field.
+
+## Messages
+
+| Envelope field | Type | Meaning |
+|---|---|---|
+| 1 | varint | Probably the sender: 4 = app, 1 and 2 = parts of the device |
+| 2 | varint | Probably the recipient, with the same numbering |
+| 3 | varint | `1` in requests and volume replies, absent in live replies |
+| 4 | fixed32 | Sender's clock in seconds. Senders 1 and 2 have different clocks. |
+| 101 | message | Live data |
+| 122 | message | Volume |
+| 132, 133 | message | Wi-Fi and connection status, sent unrequested after connecting |
+
+A connection polled every 2 seconds held for 8 minutes with no missed replies, until it was closed
+on purpose. An idle connection held for 40 seconds. Longer periods have not been tested.
+
+The device does not stream. The app sends both requests about once a second:
+
+```
+live    > 08 04 10 01 18 01 aa 06 00
+volume  > 08 04 10 01 18 01 d2 07 00
+```
+
+### 101: live data
+
+| Field | Type | Meaning | Evidence |
+|---|---|---|---|
+| 1 | float | Flow, L/h | Integrating it over the pump run gives 16.9 L, and the volume counter rose by 17 |
+| 2 | float | Water temperature, °C | 19.4 at rest, falling to 15.3 as the pump drew water |
+| 3 | varint | Unknown | Always 5 |
+| 4 | varint | Unknown | Always 20 |
+| 5 | float | Unknown, perhaps ambient or internal temperature | 21.0 to 22.4, not affected by the water |
+| 6 | float | Unknown, perhaps a noise or variation measure | Updates every 12 s. 33 to 92 at rest, 881 after the pump started |
+
+The app also shows "measurement quality", which is probably one of fields 3, 4 or 6.
+
+### 122: volume
+
+Field 1 is a varint: a cumulative counter in whole litres.
+
+## Privacy
+
+Message 132 contains the Wi-Fi name, access point address and IP addresses. Keep raw captures private.

@@ -1,0 +1,54 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "This Water Grip is already set up.",
+      "already_in_progress": "This Water Grip is already being set up.",
+      "no_devices_found": "No Water Grip found. Close the Quandify app, press the button on the Water Grip, and try again. A Bluetooth adapter or proxy that supports connections must be in range."
+    },
+    "flow_title": "{name}",
+    "step": {
+      "confirm": {
+        "description": "Add {name}? Home Assistant will keep a Bluetooth connection open, so live data in the Quandify app will not work at the same time."
+      },
+      "user": {
+        "data": {
+          "address": "Water Grip"
+        },
+        "data_description": {
+          "address": "The Water Grip to connect to."
+        },
+        "description": "Home Assistant will keep a Bluetooth connection open, so live data in the Quandify app will not work at the same time."
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connection": {
+        "name": "Connection"
+      }
+    },
+    "sensor": {
+      "flow": {
+        "name": "Flow"
+      },
+      "total_volume": {
+        "name": "Total volume"
+      },
+      "water_temperature": {
+        "name": "Water temperature"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "interval": "Update interval"
+        },
+        "data_description": {
+          "interval": "How often to read the Water Grip. Shorter intervals store more history and may use more battery."
+        }
+      }
+    }
+  }
+}

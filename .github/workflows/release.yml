@@ -1,0 +1,44 @@
+name: Release
+
+# Publishing a GitHub release puts the library on PyPI, where Home Assistant downloads it from.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Check that all versions match the tag
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          library="$(uv version --short)"
+          manifest="custom_components/quandify_ble/manifest.json"
+          test "$library" = "$tag"
+          test "$(jq -r .version $manifest)" = "$tag"
+          test "$(jq -r '.requirements[0]' $manifest)" = "quandify-ble==$tag"
+      - run: uv run pytest
+      - run: uv build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

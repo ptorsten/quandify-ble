@@ -1,0 +1,22 @@
+{
+  "domain": "quandify_ble",
+  "name": "Quandify Water Grip Bluetooth",
+  "bluetooth": [
+    {
+      "connectable": true,
+      "local_name": "QWG1W_*"
+    }
+  ],
+  "categories": ["water.meters_leak_detection"],
+  "codeowners": ["@ptorsten"],
+  "config_flow": true,
+  "connectivity": ["bluetooth"],
+  "dependencies": ["bluetooth_adapters"],
+  "documentation": "https://github.com/ptorsten/quandify-ble",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/ptorsten/quandify-ble/issues",
+  "loggers": ["quandify_ble"],
+  "requirements": ["quandify-ble==0.1.0"],
+  "version": "0.1.0"
+}

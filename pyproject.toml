@@ -1,0 +1,45 @@
+[project]
+name = "quandify-ble"
+version = "0.1.0"
+description = "Read live data from a Quandify Water Grip over Bluetooth LE"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["bleak>=1.0", "bleak-retry-connector>=4.0"]
+
+[project.urls]
+Repository = "https://github.com/ptorsten/quandify-ble"
+Issues = "https://github.com/ptorsten/quandify-ble/issues"
+
+[project.scripts]
+quandify-ble = "quandify_ble.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8"]
+# Keep this in step with the Home Assistant release that the integration is tested on.
+ha = ["pytest-homeassistant[bluetooth]==2026.12.4; python_full_version >= '3.14.2'"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/docs", "/README.md"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests", "tests_ha"]
+
+[tool.ruff.per-file-target-version]
+"custom_components/**" = "py314"
+"tests_ha/**" = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
