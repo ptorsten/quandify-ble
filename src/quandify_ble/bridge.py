@@ -134,7 +134,7 @@ def state(reading: Reading, power: PowerStatus | None) -> dict[str, Any]:
     """Turn a reading into the published values. Home Assistant shows "None" as unknown."""
     wired = {True: "ON", False: "OFF"}.get(power.wired) if power else None
     return {
-        "flow": round(reading.flow_lpm, 2) + 0.0,  # Turns -0.0 into 0.0.
+        "flow": round(max(0.0, reading.flow_lpm), 2),  # Below zero is only noise.
         "water_temperature": round(reading.water_temperature, 1),
         "ambient_temperature": round(reading.ambient_temperature, 1),
         "total_volume": reading.total_volume,

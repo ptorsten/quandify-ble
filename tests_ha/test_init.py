@@ -39,6 +39,7 @@ async def test_sensors(hass, entry, grip):
     flow = hass.states.get(FLOW)
     assert flow.attributes["unit_of_measurement"] == "L/min"
     assert flow.attributes["device_class"] == "volume_flow_rate"
+    assert float(flow.state) == 0  # The first reading is -15 L/h.
     assert float(state(hass, TEMPERATURE)) == pytest.approx(19.4)
     assert float(state(hass, AMBIENT)) == pytest.approx(21.2)
     volume = hass.states.get(VOLUME)

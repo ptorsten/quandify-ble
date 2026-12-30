@@ -37,7 +37,7 @@ SENSORS = (
         native_unit_of_measurement=UnitOfVolumeFlowRate.LITERS_PER_HOUR,
         suggested_unit_of_measurement=UnitOfVolumeFlowRate.LITERS_PER_MINUTE,
         suggested_display_precision=1,
-        value_fn=lambda reading: round(reading.flow),
+        value_fn=lambda reading: max(0, round(reading.flow)),  # Below zero is only noise.
     ),
     WaterGripSensorDescription(
         key="water_temperature",
