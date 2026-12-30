@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 NAME_PREFIX = "QWG1W_"
 CHAR_UUID = "f7b4a8c2-3d6e-4f19-9c42-87e32a5c1d11"
+POWER_UUID = "00002bed-0000-1000-8000-00805f9b34fb"  # Standard Battery Level Status.
 
 HEADER_SIZE = 3
 MAX_FRAME = 20  # What fits in one write before a larger MTU is negotiated.
@@ -44,6 +45,34 @@ class LiveData:
     """Unconfirmed. Behaves like a second temperature that the water does not affect."""
     unknown_6: float
     """Unconfirmed. Changes every 12 s and rises when the flow changes."""
+
+
+@dataclass(frozen=True, slots=True)
+class PowerStatus:
+    """How the device is powered."""
+
+    wired: bool | None
+    """Whether USB-C power is connected. None if the device does not know."""
+    battery_level: int | None
+    """Battery level in percent."""
+
+
+def parse_power(data: bytes) -> PowerStatus:
+    """Decode the standard Battery Level Status characteristic.
+
+    Its charging type and battery fault bits are left out: they read the same with and
+    without USB-C power, so they do not seem to mean anything on this device.
+    """
+    if len(data) < 3:
+        raise ProtocolError("battery status is too short")
+    has_identifier, has_level = data[0] & 1, data[0] & 2
+    level_at = 5 if has_identifier else 3
+    if has_level and len(data) <= level_at:
+        raise ProtocolError("battery status has no level")
+    return PowerStatus(
+        wired={0: False, 1: True}.get(data[1] >> 1 & 3),
+        battery_level=data[level_at] if has_level else None,
+    )
 
 
 def encode_varint(value: int) -> bytes:

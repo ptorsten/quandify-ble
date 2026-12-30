@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+from bleak.exc import BleakCharacteristicNotFoundError
+
 from quandify_ble import protocol
 
 CAPTURE = Path(__file__).parent / "fixtures" / "pump_run.json"
@@ -32,6 +34,7 @@ class FakeGrip:
         self.mtu = mtu
         self.ignore = 0
         self.write_error = None
+        self.power = bytes.fromhex("06e3080004")
         self.drop_on_write = False
         self.connections = 0
         self.is_connected = False
@@ -47,6 +50,12 @@ class FakeGrip:
         if self.is_connected:
             self.is_connected = False
             self.on_disconnect(self)
+
+    async def read_gatt_char(self, uuid):
+        assert uuid == protocol.POWER_UUID
+        if self.power is None:
+            raise BleakCharacteristicNotFoundError(uuid)
+        return bytearray(self.power)
 
     async def start_notify(self, uuid, callback):
         assert uuid == protocol.CHAR_UUID

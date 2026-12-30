@@ -119,3 +119,13 @@ async def test_garbage_is_ignored(fake_grip):
         fake_grip.notify(None, bytearray(b"\x00"))
         fake_grip.notify(None, bytearray(b"\x00\x00\x01\x0b"))
         assert (await grip.read()).total_volume == 21843
+
+
+async def test_read_power(fake_grip):
+    async with WaterGrip(DEVICE) as grip:
+        power = await grip.read_power()
+        assert (power.wired, power.battery_level) == (True, 0)
+        fake_grip.power = None
+        assert await grip.read_power() is None
+    with pytest.raises(ConnectionError):
+        await grip.read_power()

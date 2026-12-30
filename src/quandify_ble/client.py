@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from types import TracebackType
@@ -12,10 +13,10 @@ from typing import Any
 import bleak_retry_connector
 from bleak import BleakClient, BleakScanner
 from bleak.backends.device import BLEDevice
-from bleak.exc import BleakError
+from bleak.exc import BleakCharacteristicNotFoundError, BleakError
 
 from . import protocol
-from .protocol import LiveData, ProtocolError
+from .protocol import LiveData, PowerStatus, ProtocolError
 
 _LOGGER = logging.getLogger(__name__)
 _ATTEMPTS = 2
@@ -64,6 +65,40 @@ async def find(serial: str | None = None, timeout: float = 30) -> BLEDevice | No
         return name == wanted if wanted else _is_water_grip(name)
 
     return await BleakScanner.find_device_by_filter(matches, timeout=timeout)
+
+
+async def find_connected(serial: str | None = None) -> BLEDevice | None:
+    """Return a Water Grip that this computer is already connected to. Linux only.
+
+    A connected Water Grip does not advertise, so ``find`` cannot see it. BlueZ keeps the
+    connection when a program exits without disconnecting, and the next one can use it.
+    """
+    if sys.platform != "linux":
+        return None
+    from dbus_fast import BusType, Message
+    from dbus_fast.aio import MessageBus
+
+    bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
+    try:
+        reply = await bus.call(
+            Message(
+                destination="org.bluez",
+                path="/",
+                interface="org.freedesktop.DBus.ObjectManager",
+                member="GetManagedObjects",
+            )
+        )
+    finally:
+        bus.disconnect()
+    if reply is None or not reply.body or not isinstance(reply.body[0], dict):
+        raise ConnectionError("BlueZ is not running")
+    for interfaces in reply.body[0].values():
+        device = {k: v.value for k, v in interfaces.get("org.bluez.Device1", {}).items()}
+        name = device.get("Name")
+        wanted = name == protocol.NAME_PREFIX + serial if serial else _is_water_grip(name)
+        if wanted and device.get("Connected"):
+            return await bleak_retry_connector.get_device(device["Address"])
+    return None
 
 
 class WaterGrip:
@@ -153,6 +188,19 @@ class WaterGrip:
     async def read(self) -> Reading:
         """Request everything once."""
         return Reading(live=await self.read_live(), total_volume=await self.read_volume())
+
+    async def read_power(self) -> PowerStatus | None:
+        """Read the power status, or None if this computer does not expose it."""
+        if self._client is None or not self._client.is_connected:
+            raise ConnectionError("not connected to the Water Grip")
+        try:
+            async with asyncio.timeout(self._response_timeout):
+                data = await self._client.read_gatt_char(protocol.POWER_UUID)
+        except BleakCharacteristicNotFoundError:
+            return None  # BlueZ hides it unless its battery plugin is off.
+        except BleakError as err:
+            raise ConnectionError(f"reading the power status failed: {err}") from err
+        return protocol.parse_power(bytes(data))
 
     async def pause(self, seconds: float) -> None:
         """Sleep, but raise ConnectionError as soon as the connection drops."""

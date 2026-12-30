@@ -92,3 +92,23 @@ def test_bad_header(frame):
 def test_corrupt_protobuf(data):
     with pytest.raises(ProtocolError):
         protocol.decode_fields(bytes.fromhex(data))
+
+
+@pytest.mark.parametrize(
+    ("data", "wired", "level"),
+    [
+        ("06e1080404", False, 4),  # Read from the device on batteries.
+        ("06e3080004", True, 0),  # Read from the device on USB-C.
+        ("00e500", None, None),
+        ("0303003412" + "37", True, 55),  # With an identifier before the level.
+    ],
+)
+def test_power(data, wired, level):
+    power = protocol.parse_power(bytes.fromhex(data))
+    assert (power.wired, power.battery_level) == (wired, level)
+
+
+@pytest.mark.parametrize("data", ["", "06e3", "02e308", "03e3083412"])
+def test_bad_power(data):
+    with pytest.raises(protocol.ProtocolError):
+        protocol.parse_power(bytes.fromhex(data))

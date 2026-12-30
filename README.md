@@ -3,10 +3,21 @@
 Live flow, water temperature and total volume from a
 [Quandify Water Grip](https://quandify.com/products/watergrip) over Bluetooth, without the cloud.
 
-This repository holds a Home Assistant integration and the Python library behind it. Both are
-unofficial, and based on one device (model `QWG1W`, firmware `1.34.0`).
+This repository holds a Home Assistant integration, an MQTT bridge that runs in Docker, and the
+Python library behind both. All are unofficial, and based on one device (model `QWG1W`, firmware `1.34.0`).
 
-## Home Assistant
+## Which one to use
+
+The Water Grip goes to sleep about 1 to 3 seconds after its connection ends, even on USB-C power,
+and then someone has to press its button.
+
+- **Integration:** the simplest to install. Every Home Assistant restart ends the connection.
+- **MQTT bridge:** keeps the connection while Home Assistant restarts, and while the bridge itself is
+  updated. Needs a Linux machine with Bluetooth near the Water Grip.
+
+Only one of them can be connected at a time.
+
+## Home Assistant integration
 
 Needs Home Assistant 2026.12 or later, and a Bluetooth adapter or proxy near the Water Grip that
 supports active connections.
@@ -34,6 +45,26 @@ between 1 and 30 seconds in its options, without reconnecting.
   drain them quickly.
 - **Live data in the Quandify app will not work while Home Assistant is connected.** Disable the
   integration to use the app.
+
+## MQTT bridge
+
+Needs Docker on a Linux machine with a Bluetooth adapter, an MQTT broker, and Home Assistant's MQTT
+integration with discovery on (the default).
+
+1. Set `MQTT_HOST`, and `MQTT_USERNAME` and `MQTT_PASSWORD` if your broker needs a login. They can go
+   in a file named `docker/.env`.
+2. Run `docker compose -f docker/compose.yaml up -d --build`.
+3. Close the Quandify app and press the button on the Water Grip.
+
+Home Assistant then adds the entities above by itself, plus **Battery** and **USB-C power**.
+`QUANDIFY_INTERVAL` sets the seconds between readings, from 1 to 30. The default is 5.
+
+The `bluetooth` container holds the connection. Restarting it, or the machine, means pressing the
+button again. Restarting or updating the `bridge` container does not.
+
+If the machine already runs BlueZ, remove the `bluetooth` service and mount the host's `/run/dbus`
+into `bridge` instead. Battery and USB-C power then stay unknown unless BlueZ runs with
+`--noplugin=battery`.
 
 ## Library
 
@@ -75,6 +106,8 @@ asyncio.run(main())
 
 A dropped connection raises `ConnectionError`. If the device stops answering, `TimeoutError` is
 raised and the connection stays open. The library does not reconnect by itself.
+
+`await grip.read_power()` returns whether USB-C power is connected and the battery level.
 
 It only sends the two read requests that the official app uses for live data. It cannot change settings.
 
