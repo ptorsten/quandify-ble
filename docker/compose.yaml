@@ -1,0 +1,24 @@
+# For a Linux machine near the Water Grip that has a Bluetooth adapter and does not already run
+# BlueZ. If it does, remove the bluetooth service and mount /run/dbus from the host instead.
+services:
+  bluetooth:
+    build: {context: .., dockerfile: docker/Dockerfile, target: bluetooth}
+    restart: unless-stopped
+    network_mode: host # Linux only offers Bluetooth here.
+    cap_add: [NET_ADMIN, NET_RAW]
+    volumes: ["dbus:/run/dbus"]
+
+  bridge:
+    build: {context: .., dockerfile: docker/Dockerfile, target: bridge}
+    restart: unless-stopped
+    hostname: quandify # Names the MQTT client, so it has to stay the same in a new container.
+    volumes: ["dbus:/run/dbus"]
+    environment:
+      MQTT_HOST: ${MQTT_HOST:?set this to the address of your MQTT broker}
+      MQTT_PORT: ${MQTT_PORT:-1883}
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      QUANDIFY_INTERVAL: ${QUANDIFY_INTERVAL:-5}
+
+volumes:
+  dbus:

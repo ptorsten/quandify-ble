@@ -8,15 +8,19 @@ license = "MIT"
 license-files = ["LICENSE"]
 dependencies = ["bleak>=1.0", "bleak-retry-connector>=4.0"]
 
+[project.optional-dependencies]
+bridge = ["paho-mqtt>=2.1"]
+
 [project.urls]
 Repository = "https://github.com/ptorsten/quandify-ble"
 Issues = "https://github.com/ptorsten/quandify-ble/issues"
 
 [project.scripts]
 quandify-ble = "quandify_ble.__main__:main"
+quandify-ble-bridge = "quandify_ble.bridge:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8"]
+dev = ["paho-mqtt>=2.1", "pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8"]
 # Keep this in step with the Home Assistant release that the integration is tested on.
 ha = ["pytest-homeassistant[bluetooth]==2026.12.4; python_full_version >= '3.14.2'"]
 

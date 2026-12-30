@@ -8,8 +8,8 @@ macOS and a sniffer capture of the iOS app's live view while a pump started.
 - Local name `QWG1W_<serial>`, public address, Espressif OUI. Match on the name prefix.
 - No service UUIDs, manufacturer data or service data, so there are no readings without connecting.
 - It advertises after a button press, about every 60 ms, for at least 45 seconds.
-- It does not advertise otherwise: nothing was seen in 7 minutes of scanning before a press, or
-  3.5 minutes after a disconnect.
+- After a disconnect it advertises for about 1 to 3 seconds, even on USB-C power.
+- It does not advertise otherwise: nothing was seen in 7 minutes of scanning before a press.
 
 ## GATT table
 
@@ -23,6 +23,16 @@ macOS and a sniffer capture of the iOS app's live view while a pump started.
 | | `b8646548-6ba3-4d25-b94f-d6768d9cb70f` | read, notify | `00` |
 
 The link is not encrypted, and no pairing is needed.
+
+`2bed` is the standard Battery Level Status, and holds the same level as `2a19`:
+
+| Value | When | Wired power | Level |
+|---|---|---|---|
+| `06 e1 08 04 04` | Low batteries, probably no USB-C power | no | 4 |
+| `06 e3 08 00 04` | USB-C power connected | yes | 0 |
+
+Its charging type ("float") and battery fault bits read the same both times, so they are probably
+not meaningful. BlueZ hides this service unless it runs with `--noplugin=battery`.
 
 ## Framing
 
