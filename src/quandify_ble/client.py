@@ -45,6 +45,11 @@ class Reading:
         """Water temperature in degrees Celsius."""
         return self.live.water_temperature
 
+    @property
+    def ambient_temperature(self) -> float:
+        """Air temperature at the device in degrees Celsius."""
+        return self.live.ambient_temperature
+
 
 def _is_water_grip(name: str | None) -> bool:
     return bool(name) and name.startswith(protocol.NAME_PREFIX)

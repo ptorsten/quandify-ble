@@ -10,6 +10,7 @@ from quandify_ble import WaterGrip
 
 FLOW = "sensor.water_grip_flow"
 TEMPERATURE = "sensor.water_grip_water_temperature"
+AMBIENT = "sensor.water_grip_ambient_temperature"
 VOLUME = "sensor.water_grip_total_volume"
 CONNECTION = "binary_sensor.water_grip_connection"
 
@@ -39,6 +40,7 @@ async def test_sensors(hass, entry, grip):
     assert flow.attributes["unit_of_measurement"] == "L/min"
     assert flow.attributes["device_class"] == "volume_flow_rate"
     assert float(state(hass, TEMPERATURE)) == pytest.approx(19.4)
+    assert float(state(hass, AMBIENT)) == pytest.approx(21.2)
     volume = hass.states.get(VOLUME)
     assert volume.state == "21843"
     assert volume.attributes["state_class"] == "total_increasing"
@@ -143,13 +145,13 @@ async def test_recovers_from_an_unexpected_error(hass, entry, grip, caplog):
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_diagnostics_include_unidentified_values(hass, entry, grip):
+async def test_diagnostics_include_all_live_values(hass, entry, grip):
     from custom_components.quandify_ble.diagnostics import async_get_config_entry_diagnostics
 
     advertise(hass)
     await setup(hass, entry)
     await wait_for(hass, lambda: state(hass, CONNECTION) == "on")
     result = await async_get_config_entry_diagnostics(hass, entry)
-    assert result["reading"]["live"]["unknown_3"] == 5
+    assert result["reading"]["live"]["measurement_quality"] == 5
     assert ADDRESS not in str(result)
     assert await hass.config_entries.async_unload(entry.entry_id)

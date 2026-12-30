@@ -75,12 +75,12 @@ volume  > 08 04 10 01 18 01 d2 07 00
 |---|---|---|---|
 | 1 | float | Flow, L/h | Integrating it over the pump run gives 16.9 L, and the volume counter rose by 17 |
 | 2 | float | Water temperature, °C | 19.4 at rest, falling to 15.3 as the pump drew water |
-| 3 | varint | Unknown | Always 5 |
-| 4 | varint | Unknown | Always 20 |
-| 5 | float | Unknown, perhaps ambient or internal temperature | 21.0 to 22.4, not affected by the water |
-| 6 | float | Unknown, perhaps a noise or variation measure | Updates every 12 s. 33 to 92 at rest, 881 after the pump started |
+| 3 | varint | Measurement quality | 5 normally. 1 in 4 of 2358 idle readings, and those are the only ones with a flow of exactly 0. Other values have not been seen. |
+| 4 | varint | Probably the pipe diameter selected in the app, mm | Always 20, on a 20 mm pipe. Not tested on other sizes. |
+| 5 | float | Ambient temperature at the device, °C | Same values, in the same 1/256 steps, as `ambient_temp` in the cloud. Not affected by the water. |
+| 6 | float | Probably the standard deviation of the flow, L/h | Updates every 12 s, like `stDev` in exported Quandify flow logs. Usually 14 to 50 at rest, and up to 1097 after a false flow value, 881 after the pump started. It is often much larger than the spread of field 1, so it is probably calculated from faster samples. |
 
-The app also shows "measurement quality", which is probably one of fields 3, 4 or 6.
+The app also shows "measurement quality", which is probably field 3.
 
 ### 122: volume
 

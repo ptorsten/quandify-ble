@@ -39,7 +39,8 @@ def test_first_live_reply(capture):
     assert live.flow == pytest.approx(-15.467, abs=0.001)
     assert live.water_temperature == pytest.approx(19.426, abs=0.001)
     assert live.clock == 3634301
-    assert (live.unknown_3, live.unknown_4) == (5, 20)
+    assert (live.measurement_quality, live.pipe_diameter) == (5, 20)
+    assert live.ambient_temperature == pytest.approx(21.15234375, abs=0.001)
 
 
 def test_flow_integrates_to_the_volume_counter(capture):

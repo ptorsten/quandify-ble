@@ -81,6 +81,15 @@ def discovery(serial: str) -> dict[str, Any]:
                 unit_of_measurement="°C",
                 suggested_display_precision=1,
             ),
+            "ambient_temperature": component(
+                "ambient_temperature",
+                "sensor",
+                "Ambient temperature",
+                device_class="temperature",
+                state_class="measurement",
+                unit_of_measurement="°C",
+                suggested_display_precision=1,
+            ),
             "total_volume": component(
                 "total_volume",
                 "sensor",
@@ -127,6 +136,7 @@ def state(reading: Reading, power: PowerStatus | None) -> dict[str, Any]:
     return {
         "flow": round(reading.flow_lpm, 2) + 0.0,  # Turns -0.0 into 0.0.
         "water_temperature": round(reading.water_temperature, 1),
+        "ambient_temperature": round(reading.ambient_temperature, 1),
         "total_volume": reading.total_volume,
         "battery": power.battery_level if power else None,
         "wired_power": wired,

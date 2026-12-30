@@ -82,6 +82,7 @@ async def test_publishes_readings(client, running):
     assert json.loads(client.on(STATE)[0]) == {
         "flow": -0.26,
         "water_temperature": 19.4,
+        "ambient_temperature": 21.2,
         "total_volume": 21843,
         "battery": 0,
         "wired_power": "ON",
@@ -99,7 +100,7 @@ async def test_every_entity_has_a_value(client, running):
         if component["state_topic"] == STATE:
             assert component["value_template"] == f"{{{{ value_json.{key} }}}}"
             assert key in values
-    assert len(ids) == 6
+    assert len(ids) == 7
 
 
 async def test_broker_outage_does_not_touch_the_device(client, running, fake_grip):
@@ -174,7 +175,9 @@ async def test_unknown_power(client, no_power_status, running):
 
 
 def test_flow_is_never_minus_zero():
-    reading = SimpleNamespace(flow_lpm=-0.001, water_temperature=18.4, total_volume=1)
+    reading = SimpleNamespace(
+        flow_lpm=-0.001, water_temperature=18.4, ambient_temperature=21, total_volume=1
+    )
     assert str(bridge.state(reading, None)["flow"]) == "0.0"
 
 
