@@ -31,6 +31,7 @@ supports active connections.
 |---|---|
 | Flow | L/min by default. Can be slightly above or below zero when no water is running. |
 | Water temperature | |
+| Ambient temperature | Air temperature at the device. |
 | Total volume | Can be used as a water source in the Energy dashboard. |
 | Connection | Whether readings are arriving. |
 
@@ -98,11 +99,14 @@ asyncio.run(main())
 
 | Value | Unit | Notes |
 |---|---|---|
-| `reading.flow` | L/h | Signed and unfiltered. Idle noise reached ±40 L/h in the capture. |
+| `reading.flow` | L/h | Signed and unfiltered. Idle noise is mostly within ±40 L/h, but false values up to 453 L/h lasting 4 seconds have been seen. |
 | `reading.flow_lpm` | L/min | The same value divided by 60. |
 | `reading.water_temperature` | °C | |
+| `reading.ambient_temperature` | °C | Air temperature at the device. |
 | `reading.total_volume` | L | Cumulative counter. Subtract the first reading to get a session volume. |
-| `reading.live.unknown_3` to `unknown_6` | ? | Not identified yet. See [docs/protocol.md](docs/protocol.md). |
+| `reading.live.flow_stdev` | L/h | Probably the standard deviation of the flow. Updated every 12 s. |
+| `reading.live.measurement_quality` | | 5 normally, 1 when there was no valid measurement. See [docs/protocol.md](docs/protocol.md). |
+| `reading.live.pipe_diameter` | mm | Probably the pipe size selected in the app. |
 
 A dropped connection raises `ConnectionError`. If the device stops answering, `TimeoutError` is
 raised and the connection stays open. The library does not reconnect by itself.

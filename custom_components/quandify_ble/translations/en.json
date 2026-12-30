@@ -28,6 +28,9 @@
       }
     },
     "sensor": {
+      "ambient_temperature": {
+        "name": "Ambient temperature"
+      },
       "flow": {
         "name": "Flow"
       },

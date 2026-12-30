@@ -39,12 +39,14 @@ class LiveData:
     """Water temperature in degrees Celsius."""
     clock: int
     """Device clock in seconds. Probably uptime."""
-    unknown_3: int
-    unknown_4: int
-    unknown_5: float
-    """Unconfirmed. Behaves like a second temperature that the water does not affect."""
-    unknown_6: float
-    """Unconfirmed. Changes every 12 s and rises when the flow changes."""
+    measurement_quality: int
+    """5 normally, and 1 when there was no valid measurement, with a flow of exactly 0."""
+    pipe_diameter: int
+    """Probably the pipe size selected in the app, in millimetres. Only 20 has been seen."""
+    ambient_temperature: float
+    """Air temperature at the device in degrees Celsius."""
+    flow_stdev: float
+    """Probably the standard deviation of the flow in litres per hour. Updated every 12 s."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,10 +158,10 @@ def parse_live(message: dict[int, int | bytes]) -> LiveData:
         flow=_fixed32(body, 1, "<f"),
         water_temperature=_fixed32(body, 2, "<f"),
         clock=_fixed32(message, FIELD_CLOCK, "<I"),
-        unknown_3=_int(body, 3),
-        unknown_4=_int(body, 4),
-        unknown_5=_fixed32(body, 5, "<f"),
-        unknown_6=_fixed32(body, 6, "<f"),
+        measurement_quality=_int(body, 3),
+        pipe_diameter=_int(body, 4),
+        ambient_temperature=_fixed32(body, 5, "<f"),
+        flow_stdev=_fixed32(body, 6, "<f"),
     )
 
 

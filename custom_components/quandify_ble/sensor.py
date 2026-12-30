@@ -49,6 +49,15 @@ SENSORS = (
         value_fn=lambda reading: round(reading.water_temperature, 1),
     ),
     WaterGripSensorDescription(
+        key="ambient_temperature",
+        translation_key="ambient_temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
+        value_fn=lambda reading: round(reading.ambient_temperature, 1),
+    ),
+    WaterGripSensorDescription(
         key="total_volume",
         translation_key="total_volume",
         device_class=SensorDeviceClass.WATER,

@@ -18,6 +18,7 @@ async def test_read(fake_grip):
     assert reading.flow == pytest.approx(-15.467, abs=0.001)
     assert reading.flow_lpm == pytest.approx(reading.flow / 60)
     assert reading.water_temperature == pytest.approx(19.426, abs=0.001)
+    assert reading.ambient_temperature == reading.live.ambient_temperature
     assert reading.total_volume == 21843
 
 
