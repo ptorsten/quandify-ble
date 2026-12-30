@@ -29,7 +29,7 @@ supports active connections.
 
 | Entity | Notes |
 |---|---|
-| Flow | L/min by default. Can be slightly above or below zero when no water is running. |
+| Flow | L/min by default. Noise below zero is shown as 0. Can be above zero for a few seconds when no water is running. |
 | Water temperature | |
 | Ambient temperature | Air temperature at the device. |
 | Total volume | Can be used as a water source in the Energy dashboard. |
@@ -99,7 +99,7 @@ asyncio.run(main())
 
 | Value | Unit | Notes |
 |---|---|---|
-| `reading.flow` | L/h | Signed and unfiltered. Idle noise is mostly within ±40 L/h, but false values up to 453 L/h lasting 4 seconds have been seen. |
+| `reading.flow` | L/h | Signed and unfiltered. Idle noise is mostly within ±40 L/h, but false values from -165 to 453 L/h lasting up to 4 seconds have been seen. |
 | `reading.flow_lpm` | L/min | The same value divided by 60. |
 | `reading.water_temperature` | °C | |
 | `reading.ambient_temperature` | °C | Air temperature at the device. |

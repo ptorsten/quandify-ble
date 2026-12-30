@@ -80,7 +80,7 @@ async def test_publishes_readings(client, running):
     assert client.on("quandify/status") == ["online"]
     assert client.on(STATUS) == ["online"]
     assert json.loads(client.on(STATE)[0]) == {
-        "flow": -0.26,
+        "flow": 0.0,
         "water_temperature": 19.4,
         "ambient_temperature": 21.2,
         "total_volume": 21843,
@@ -174,11 +174,14 @@ async def test_unknown_power(client, no_power_status, running):
     assert values["battery"] is None and values["wired_power"] is None
 
 
-def test_flow_is_never_minus_zero():
+@pytest.mark.parametrize(
+    ("flow", "shown"), [(-2.7, "0.0"), (-0.001, "0.0"), (0.0, "0.0"), (0.126, "0.13"), (30, "30")]
+)
+def test_flow_is_never_negative(flow, shown):
     reading = SimpleNamespace(
-        flow_lpm=-0.001, water_temperature=18.4, ambient_temperature=21, total_volume=1
+        flow_lpm=flow, water_temperature=18.4, ambient_temperature=21, total_volume=1
     )
-    assert str(bridge.state(reading, None)["flow"]) == "0.0"
+    assert str(bridge.state(reading, None)["flow"]) == shown
 
 
 def test_client_id_is_stable():
