@@ -13,11 +13,13 @@ import logging
 import os
 import signal
 import socket
+from pathlib import Path
 from typing import Any
 
 import paho.mqtt.client as mqtt
 
-from .client import Reading, WaterGrip, find, find_connected
+from .client import WaterGrip, find, find_connected
+from .meter import Measurement, Meter
 from .protocol import NAME_PREFIX, PowerStatus, ProtocolError
 
 _LOGGER = logging.getLogger("quandify_ble.bridge")
@@ -115,6 +117,13 @@ def discovery(serial: str) -> dict[str, Any]:
                 device_class="plug",
                 entity_category="diagnostic",
             ),
+            "problem": component(
+                "problem",
+                "binary_sensor",
+                "Measurement problem",
+                device_class="problem",
+                entity_category="diagnostic",
+            ),
             "connection": {
                 "platform": "binary_sensor",
                 "name": "Connection",
@@ -130,17 +139,49 @@ def discovery(serial: str) -> dict[str, Any]:
     }
 
 
-def state(reading: Reading, power: PowerStatus | None) -> dict[str, Any]:
+def state(measurement: Measurement, power: PowerStatus | None) -> dict[str, Any]:
     """Turn a reading into the published values. Home Assistant shows "None" as unknown."""
+    reading, flow = measurement.reading, measurement.flow
     wired = {True: "ON", False: "OFF"}.get(power.wired) if power else None
     return {
-        "flow": round(max(0.0, reading.flow_lpm), 2),  # Below zero is only noise.
+        "flow": None if flow is None else round(flow / 60, 2),
         "water_temperature": round(reading.water_temperature, 1),
         "ambient_temperature": round(reading.ambient_temperature, 1),
-        "total_volume": reading.total_volume,
+        "total_volume": measurement.total_volume,
         "battery": power.battery_level if power else None,
         "wired_power": wired,
+        "problem": "ON" if measurement.problem else "OFF",
     }
+
+
+class IgnoredVolume:
+    """Remembers the litres left out of each total, so it does not jump after a restart."""
+
+    def __init__(self, path: str | None) -> None:
+        self._path = Path(path) if path else None
+        self._litres: dict[str, int] = {}
+        if self._path and self._path.exists():
+            try:
+                self._litres = json.loads(self._path.read_text())
+            except (OSError, ValueError) as err:
+                _LOGGER.error("Could not read the ignored volume: %s", err)
+
+    def get(self, serial: str) -> int:
+        return self._litres.get(serial, 0)
+
+    def set(self, serial: str, litres: int) -> None:
+        if litres == self.get(serial):
+            return
+        self._litres[serial] = litres
+        if self._path is None:
+            return
+        try:
+            # Replace the file in one step, so a crash cannot leave half of it.
+            new = self._path.with_suffix(".new")
+            new.write_text(json.dumps(self._litres))
+            new.replace(self._path)
+        except OSError as err:
+            _LOGGER.error("Could not save the ignored volume: %s", err)
 
 
 def client_id(serial: str | None) -> str:
@@ -195,10 +236,18 @@ class Publisher:
 class Bridge:
     """Connects to the Water Grip whenever it can be reached, and stays connected."""
 
-    def __init__(self, publisher: Publisher, serial: str | None, interval: float) -> None:
+    def __init__(
+        self,
+        publisher: Publisher,
+        serial: str | None,
+        interval: float,
+        ignored: IgnoredVolume | None = None,
+    ) -> None:
         self._publisher = publisher
         self._serial = serial
         self._interval = interval
+        self._ignored = ignored or IgnoredVolume(None)
+        self._meters: dict[str, Meter] = {}
 
     async def run(self) -> None:
         while True:
@@ -227,6 +276,8 @@ class Bridge:
         base = f"{PREFIX}/{serial}"
         delivered = False
         missed = 0
+        problem = False
+        meter = self._meters.setdefault(serial, Meter(self._ignored.get(serial)))
         power: PowerStatus | None = None
         power_due = loop.time()
         try:
@@ -244,7 +295,16 @@ class Bridge:
                         _LOGGER.debug("Missed poll %s", missed)
                     else:
                         missed = 0
-                        self._publisher.publish(f"{base}/state", json.dumps(state(reading, power)))
+                        measurement = meter.update(reading, loop.time())
+                        self._ignored.set(serial, meter.ignored)
+                        if measurement.problem != problem:
+                            problem = measurement.problem
+                            _LOGGER.warning(
+                                "The Water Grip is %s",
+                                "not measuring properly" if problem else "measuring again",
+                            )
+                        values = state(measurement, power)
+                        self._publisher.publish(f"{base}/state", json.dumps(values))
                         if not delivered:
                             delivered = True
                             _LOGGER.info("Connected to the Water Grip")
@@ -285,7 +345,8 @@ async def _main() -> None:
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(signum, stop)
-    await Bridge(publisher, serial, interval).run()
+    ignored = IgnoredVolume(os.environ.get("QUANDIFY_STATE_FILE"))
+    await Bridge(publisher, serial, interval, ignored).run()
 
 
 def main() -> None:

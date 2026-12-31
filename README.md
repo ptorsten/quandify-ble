@@ -29,10 +29,11 @@ supports active connections.
 
 | Entity | Notes |
 |---|---|
-| Flow | L/min by default. Noise below zero is shown as 0. Can be above zero for a few seconds when no water is running. |
+| Flow | L/min by default. Noise below zero is shown as 0. Often above zero when no water is running, usually by less than 2 L/min. Unknown during a measurement problem. |
 | Water temperature | |
 | Ambient temperature | Air temperature at the device. |
-| Total volume | Can be used as a water source in the Energy dashboard. |
+| Total volume | Can be used as a water source in the Energy dashboard. Leaves out what the Water Grip counts during backward flow, so it can be lower than in the Quandify app. |
+| Measurement problem | On when the Water Grip has not measured properly for 10 seconds. It can miss a leak until this turns off. |
 | Connection | Whether readings are arriving. |
 
 The integration keeps one connection open and reads it every 5 seconds. You can change that to
@@ -44,6 +45,9 @@ between 1 and 30 seconds in its options, without reconnecting.
   stays unavailable until someone presses the button. The integration then reconnects by itself.
 - **Power it over USB-C.** A permanent connection has not been tested on batteries and is likely to
   drain them quickly.
+- **Set up an alert for Measurement problem and Connection.** While either shows a fault, the Water
+  Grip cannot tell you about a leak. It has been seen to report large backward flow while no water
+  moved, then no flow at all.
 - **Live data in the Quandify app will not work while Home Assistant is connected.** Disable the
   integration to use the app.
 
@@ -62,6 +66,9 @@ Home Assistant then adds the entities above by itself, plus **Battery** and **US
 
 The `bluetooth` container holds the connection. Restarting it, or the machine, means pressing the
 button again. Restarting or updating the `bridge` container does not.
+
+The `data` volume remembers how much was left out of the total volume. Without it, the total jumps up
+by that amount when the container is replaced.
 
 If the machine already runs BlueZ, remove the `bluetooth` service and mount the host's `/run/dbus`
 into `bridge` instead. Battery and USB-C power then stay unknown unless BlueZ runs with
@@ -103,10 +110,13 @@ asyncio.run(main())
 | `reading.flow_lpm` | L/min | The same value divided by 60. |
 | `reading.water_temperature` | °C | |
 | `reading.ambient_temperature` | °C | Air temperature at the device. |
-| `reading.total_volume` | L | Cumulative counter. Subtract the first reading to get a session volume. |
+| `reading.total_volume` | L | Cumulative counter. Subtract the first reading to get a session volume. Also goes up during backward flow. |
 | `reading.live.flow_stdev` | L/h | Probably the standard deviation of the flow. Updated every 12 s. |
 | `reading.live.measurement_quality` | | 5 normally, 1 when there was no valid measurement. See [docs/protocol.md](docs/protocol.md). |
 | `reading.live.pipe_diameter` | mm | Probably the pipe size selected in the app. |
+
+To find failed measurements, pass every reading to `Meter().update(reading, time.monotonic())`. It
+returns the flow or `None`, a total without backward flow, and whether there is a problem.
 
 A dropped connection raises `ConnectionError`. If the device stops answering, `TimeoutError` is
 raised and the connection stays open. The library does not reconnect by itself.

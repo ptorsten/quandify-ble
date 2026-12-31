@@ -13,6 +13,7 @@ TEMPERATURE = "sensor.water_grip_water_temperature"
 AMBIENT = "sensor.water_grip_ambient_temperature"
 VOLUME = "sensor.water_grip_total_volume"
 CONNECTION = "binary_sensor.water_grip_connection"
+PROBLEM = "binary_sensor.water_grip_measurement_problem"
 
 
 @pytest.fixture(autouse=True)
@@ -46,6 +47,7 @@ async def test_sensors(hass, entry, grip):
     assert volume.state == "21843"
     assert volume.attributes["state_class"] == "total_increasing"
     assert volume.attributes["device_class"] == "water"
+    assert state(hass, PROBLEM) == "off"
 
     device = dr.async_get(hass).async_get_device_by_connection(
         ("bluetooth", ADDRESS), entry.entry_id
@@ -62,6 +64,35 @@ async def test_one_connection_is_held_through_the_pump_run(hass, entry, grip):
     assert grip.connections == 1
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert not grip.is_connected
+
+
+async def test_flow_is_unknown_while_measuring_fails(hass, entry, grip, monkeypatch):
+    monkeypatch.setattr("quandify_ble.meter.PROBLEM_AFTER", 0.05)
+    advertise(hass)
+    await setup(hass, entry)
+    # The simulated device repeats its last reading when the recording ends.
+    await wait_for(hass, lambda: state(hass, PROBLEM) == "on")
+    assert state(hass, FLOW) == "unknown"
+    assert state(hass, VOLUME) == "21860"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_ignored_volume_is_kept_until_the_entry_is_removed(
+    hass, entry, grip, hass_storage, monkeypatch
+):
+    key = f"quandify_ble.{entry.entry_id}"
+    hass_storage[key] = {"version": 1, "data": {"ignored": 442}}
+    advertise(hass)
+    await setup(hass, entry)
+    await wait_for(hass, lambda: state(hass, CONNECTION) == "on")
+    assert int(state(hass, VOLUME)) in range(21843 - 442, 21861 - 442)
+
+    # Everything looks like backward flow from here, so the rest of the pump run is left out.
+    monkeypatch.setattr("quandify_ble.meter.BACKWARD_FLOW", 1e9)
+    await wait_for(hass, lambda: hass_storage[key]["data"]["ignored"] > 442)
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert key not in hass_storage
 
 
 async def test_loads_while_the_device_is_asleep(hass, entry, grip):

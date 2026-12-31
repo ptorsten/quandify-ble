@@ -16,5 +16,6 @@ async def async_get_config_entry_diagnostics(
     return {
         "options": dict(entry.options),
         "connected": coordinator.connected,
-        "reading": asdict(coordinator.data) if coordinator.data else None,
+        "problem": coordinator.data.problem if coordinator.data else None,
+        "reading": asdict(coordinator.data.reading) if coordinator.data else None,
     }

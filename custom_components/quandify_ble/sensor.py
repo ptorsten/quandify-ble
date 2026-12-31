@@ -13,7 +13,7 @@ from homeassistant.const import UnitOfTemperature, UnitOfVolume, UnitOfVolumeFlo
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from quandify_ble import Reading
+from quandify_ble import Measurement
 
 from .coordinator import WaterGripConfigEntry
 from .entity import WaterGripEntity
@@ -23,7 +23,7 @@ from .entity import WaterGripEntity
 class WaterGripSensorDescription(SensorEntityDescription):
     """Describes a Water Grip sensor."""
 
-    value_fn: Callable[[Reading], float]
+    value_fn: Callable[[Measurement], float | None]
 
 
 # Values are rounded to about what the device can resolve, so noise in the last digits does
@@ -37,7 +37,7 @@ SENSORS = (
         native_unit_of_measurement=UnitOfVolumeFlowRate.LITERS_PER_HOUR,
         suggested_unit_of_measurement=UnitOfVolumeFlowRate.LITERS_PER_MINUTE,
         suggested_display_precision=1,
-        value_fn=lambda reading: max(0, round(reading.flow)),  # Below zero is only noise.
+        value_fn=lambda data: None if data.flow is None else round(data.flow),
     ),
     WaterGripSensorDescription(
         key="water_temperature",
@@ -46,7 +46,7 @@ SENSORS = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         suggested_display_precision=1,
-        value_fn=lambda reading: round(reading.water_temperature, 1),
+        value_fn=lambda data: round(data.reading.water_temperature, 1),
     ),
     WaterGripSensorDescription(
         key="ambient_temperature",
@@ -55,7 +55,7 @@ SENSORS = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         suggested_display_precision=1,
-        value_fn=lambda reading: round(reading.ambient_temperature, 1),
+        value_fn=lambda data: round(data.reading.ambient_temperature, 1),
     ),
     WaterGripSensorDescription(
         key="total_volume",
@@ -64,7 +64,7 @@ SENSORS = (
         state_class=SensorStateClass.TOTAL_INCREASING,
         native_unit_of_measurement=UnitOfVolume.LITERS,
         suggested_display_precision=0,
-        value_fn=lambda reading: reading.total_volume,
+        value_fn=lambda data: data.total_volume,
     ),
 )
 

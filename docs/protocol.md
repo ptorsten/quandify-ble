@@ -84,7 +84,13 @@ The app also shows "measurement quality", which is probably field 3.
 
 ### 122: volume
 
-Field 1 is a varint: a cumulative counter in whole litres.
+Field 1 is a varint: a cumulative counter in whole litres. It is the only field in the reply.
+
+The counter goes up during backward flow as well. In one fault, the flow was about -2700 L/h for 8
+minutes and -7100 L/h for 47 seconds. That adds up to -443 L, and the counter rose by 442. No water
+seems to have moved, because the water temperature stayed at 19.6 to 19.8 °C, when every pump run of
+16 L or more brought it below 13 °C. Field 3 of the live data was mostly 5 during the backward flow.
+Afterwards it was 1 for minutes at a time, or 5 with exactly the same flow in every reply.
 
 ## Privacy
 

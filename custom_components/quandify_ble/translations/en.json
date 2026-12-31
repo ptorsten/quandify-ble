@@ -25,6 +25,9 @@
     "binary_sensor": {
       "connection": {
         "name": "Connection"
+      },
+      "problem": {
+        "name": "Measurement problem"
       }
     },
     "sensor": {

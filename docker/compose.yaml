@@ -12,7 +12,7 @@ services:
     build: {context: .., dockerfile: docker/Dockerfile, target: bridge}
     restart: unless-stopped
     hostname: quandify # Names the MQTT client, so it has to stay the same in a new container.
-    volumes: ["dbus:/run/dbus"]
+    volumes: ["dbus:/run/dbus", "data:/data"]
     environment:
       MQTT_HOST: ${MQTT_HOST:?set this to the address of your MQTT broker}
       MQTT_PORT: ${MQTT_PORT:-1883}
@@ -22,3 +22,4 @@ services:
 
 volumes:
   dbus:
+  data:
