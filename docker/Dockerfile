@@ -10,4 +10,7 @@ FROM python:3.13-slim AS bridge
 COPY pyproject.toml README.md LICENSE /app/
 COPY src /app/src
 RUN pip install --no-cache-dir --root-user-action=ignore "/app[bridge]"
+# Litres left out of the total. Keep /data in a volume.
+RUN mkdir /data
+ENV QUANDIFY_STATE_FILE=/data/ignored.json
 CMD ["quandify-ble-bridge"]

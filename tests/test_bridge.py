@@ -86,6 +86,7 @@ async def test_publishes_readings(client, running):
         "total_volume": 21843,
         "battery": 0,
         "wired_power": "ON",
+        "problem": "OFF",
     }
 
 
@@ -100,7 +101,7 @@ async def test_every_entity_has_a_value(client, running):
         if component["state_topic"] == STATE:
             assert component["value_template"] == f"{{{{ value_json.{key} }}}}"
             assert key in values
-    assert len(ids) == 7
+    assert len(ids) == 8
 
 
 async def test_broker_outage_does_not_touch_the_device(client, running, fake_grip):
@@ -175,13 +176,46 @@ async def test_unknown_power(client, no_power_status, running):
 
 
 @pytest.mark.parametrize(
-    ("flow", "shown"), [(-2.7, "0.0"), (-0.001, "0.0"), (0.0, "0.0"), (0.126, "0.13"), (30, "30")]
+    ("flow", "shown"), [(None, "None"), (0.0, "0.0"), (7.56, "0.13"), (1800, "30.0")]
 )
-def test_flow_is_never_negative(flow, shown):
-    reading = SimpleNamespace(
-        flow_lpm=flow, water_temperature=18.4, ambient_temperature=21, total_volume=1
-    )
-    assert str(bridge.state(reading, None)["flow"]) == shown
+def test_flow_in_litres_per_minute(flow, shown):
+    reading = SimpleNamespace(water_temperature=18.4, ambient_temperature=21)
+    measurement = SimpleNamespace(reading=reading, flow=flow, total_volume=1, problem=False)
+    assert str(bridge.state(measurement, None)["flow"]) == shown
+
+
+async def test_ignored_volume_survives_a_restart(client, awake, fake_grip, tmp_path):
+    path = tmp_path / "ignored.json"
+    bridge.IgnoredVolume(str(path)).set("TEST", 442)
+    saved = bridge.IgnoredVolume(str(path))
+    task = asyncio.create_task(bridge.Bridge(bridge.Publisher(client), None, 0.001, saved).run())
+    client.connect()
+    await until(lambda: client.on(STATE))
+    task.cancel()
+    assert json.loads(client.on(STATE)[0])["total_volume"] == 21843 - 442
+
+
+def test_unusable_state_file_is_only_logged(tmp_path, caplog):
+    path = tmp_path / "ignored.json"
+    path.write_text("{")
+    ignored = bridge.IgnoredVolume(str(path))
+    assert ignored.get("TEST") == 0
+    assert "Could not read" in caplog.text
+    ignored = bridge.IgnoredVolume(str(tmp_path / "missing" / "ignored.json"))
+    ignored.set("TEST", 5)
+    assert ignored.get("TEST") == 5
+    assert "Could not save" in caplog.text
+
+
+async def test_reports_a_measurement_problem(client, running, monkeypatch, caplog):
+    monkeypatch.setattr("quandify_ble.meter.PROBLEM_AFTER", 0.05)
+    client.connect()
+    # The simulated device repeats its last reading when the recording ends.
+    await until(lambda: client.on(STATE) and json.loads(client.on(STATE)[-1])["problem"] == "ON")
+    values = json.loads(client.on(STATE)[-1])
+    assert values["flow"] is None
+    assert values["total_volume"] == 21860
+    assert "not measuring properly" in caplog.text
 
 
 def test_client_id_is_stable():

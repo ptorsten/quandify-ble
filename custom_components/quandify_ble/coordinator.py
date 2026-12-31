@@ -7,9 +7,10 @@ from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from quandify_ble import ProtocolError, Reading, WaterGrip
+from quandify_ble import Measurement, Meter, ProtocolError, WaterGrip
 
 from .const import CONF_INTERVAL, DEFAULT_INTERVAL, DOMAIN, LOGGER
 
@@ -21,7 +22,12 @@ MAX_MISSED_POLLS = 5
 RETRY_DELAY = 5
 
 
-class WaterGripCoordinator(DataUpdateCoordinator[Reading | None]):
+def ignored_volume_store(hass: HomeAssistant, entry: WaterGripConfigEntry) -> Store[dict[str, int]]:
+    """Return where the litres left out of the total are kept between restarts."""
+    return Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+
+
+class WaterGripCoordinator(DataUpdateCoordinator[Measurement | None]):
     """Holds the connection for as long as the config entry is loaded."""
 
     config_entry: WaterGripConfigEntry
@@ -32,11 +38,18 @@ class WaterGripCoordinator(DataUpdateCoordinator[Reading | None]):
         self.address: str = entry.data[CONF_ADDRESS]
         self.data = None
         self.last_update_success = False
+        self._meter = Meter()
+        self._store = ignored_volume_store(hass, entry)
 
     @property
     def connected(self) -> bool:
         """Return whether readings are arriving."""
         return self.last_update_success
+
+    async def async_load(self) -> None:
+        """Load what was left out of the total before the restart."""
+        if stored := await self._store.async_load():
+            self._meter = Meter(stored["ignored"])
 
     @callback
     def async_start(self) -> None:
@@ -77,7 +90,11 @@ class WaterGripCoordinator(DataUpdateCoordinator[Reading | None]):
                         if not self.connected:
                             LOGGER.info("Connected to %s", self.name)
                         delivered = True
-                        self.async_set_updated_data(reading)
+                        ignored = self._meter.ignored
+                        measurement = self._meter.update(reading, self.hass.loop.time())
+                        if self._meter.ignored != ignored:
+                            await self._store.async_save({"ignored": self._meter.ignored})
+                        self.async_set_updated_data(measurement)
                     # Read each time, so changing the option never drops the connection.
                     await grip.pause(self.config_entry.options.get(CONF_INTERVAL, DEFAULT_INTERVAL))
         except (ConnectionError, TimeoutError, ProtocolError) as err:
