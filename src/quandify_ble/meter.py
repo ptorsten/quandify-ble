@@ -29,7 +29,7 @@ class Measurement:
     flow: float | None
     """Flow in litres per hour, never negative. None while it is not known."""
     total_volume: int
-    """The volume counter in litres, without what it counted during backward flow."""
+    """The volume counter in litres, without what it counted during backward flow or a problem."""
     problem: bool
     """Whether the device is not measuring properly, so that it could miss a leak."""
 
@@ -62,7 +62,8 @@ class Meter:
         elif counter < self._counter:  # The device was reset.
             self._counter, self.ignored = counter, 0
         elif not failed:  # A failed reading has no direction, so wait for the next one.
-            if backward:
+            # During a problem, a single good reading between bad ones proves nothing.
+            if backward or (self._problem and self._bad):
                 self.ignored += counter - self._counter
             self._counter = counter
 

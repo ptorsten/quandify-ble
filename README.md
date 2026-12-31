@@ -32,7 +32,7 @@ supports active connections.
 | Flow | L/min by default. Noise below zero is shown as 0. Often above zero when no water is running, usually by less than 2 L/min. Unknown during a measurement problem. |
 | Water temperature | |
 | Ambient temperature | Air temperature at the device. |
-| Total volume | Can be used as a water source in the Energy dashboard. Leaves out what the Water Grip counts during backward flow, so it can be lower than in the Quandify app. |
+| Total volume | Can be used as a water source in the Energy dashboard. Leaves out what the Water Grip counts during backward flow and failed measurements, so it can be lower than in the Quandify app. |
 | Measurement problem | On when the Water Grip has not measured properly for 10 seconds. It can miss a leak until this turns off. |
 | Connection | Whether readings are arriving. |
 

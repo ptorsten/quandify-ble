@@ -95,6 +95,20 @@ def test_problem_ends_after_a_minute_of_good_readings():
     assert result.flow is not None
 
 
+def test_volume_during_a_problem_needs_two_good_readings():
+    feed = Feed()
+    feed.noise(10, 100)
+    for _ in range(20):
+        feed(0, 100, 1)
+    # Seen on the device: one odd reading, and the counter goes up by one.
+    assert feed(690, 101).total_volume == 100
+    assert feed(0, 101, 1).total_volume == 100
+    # The pump runs, and the readings are good again.
+    feed(400, 101)
+    assert feed(900, 102).total_volume == 101
+    assert feed(1200, 103).total_volume == 102
+
+
 def test_noise_is_shown_as_zero():
     feed = Feed()
     assert feed(-354.8, 100).flow == 0
